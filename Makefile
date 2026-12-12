@@ -1,18 +1,28 @@
 # Polyend Tracker Community Edition (CE) - Top-Level Monorepo Makefile
 
-ROOT_DIR      := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-ifneq ($(wildcard $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-gcc),)
-  TOOLCHAIN   ?= $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-
-else
-  TOOLCHAIN   ?= arm-none-eabi-
+# Paths are kept relative (never $(abspath ...)) so the checkout can live in a
+# directory whose path contains spaces: GNU Make splits words on whitespace.
+ROOT_DIR      := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
+
+# Sub-makes run with -C, so a repo-local toolchain needs a per-depth relative prefix.
+ifeq ($(origin TOOLCHAIN),undefined)
+  ifneq ($(wildcard $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-gcc),)
+    TOOLCHAIN_ROOT := $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-
+    TOOLCHAIN_SUB1 := ../agt/10.3/bin/arm-none-eabi-
+    TOOLCHAIN_SUB2 := ../../agt/10.3/bin/arm-none-eabi-
+  else
+    TOOLCHAIN := arm-none-eabi-
+  endif
 endif
+TOOLCHAIN_ROOT ?= $(TOOLCHAIN)
+TOOLCHAIN_SUB1 ?= $(TOOLCHAIN)
+TOOLCHAIN_SUB2 ?= $(TOOLCHAIN)
 
 NPROC         ?= $(shell nproc 2>/dev/null || echo 4)
 CORE_DIR      := $(ROOT_DIR)/core
 MK66_DIR      := $(ROOT_DIR)/platforms/mk66
 IMX_DIR       := $(ROOT_DIR)/platforms/imx
 SYNTH_DIR     := $(ROOT_DIR)/synth
-UTIL_DIR      := $(ROOT_DIR)/util
 OUT_DIR       := $(ROOT_DIR)/build
 
 include $(ROOT_DIR)/version.mk
@@ -28,7 +38,7 @@ MINI_POSTFIX     ?= $(EDITION_NAME)_$(MINI_VER_MAJOR).$(MINI_VER_MINOR).$(MINI_V
 all: original plus mini psyn
 
 psyn:
-	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" all TOOLCHAIN="$(TOOLCHAIN)"
+	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" all TOOLCHAIN="$(TOOLCHAIN_SUB1)" SDK_DIR=. REPO_ROOT=..
 	@mkdir -p "$(OUT_DIR)/System/Synths"
 	@cp "$(SYNTH_DIR)"/prebuilt/*.psyn "$(OUT_DIR)/System/Synths/"
 	@cp "$(ROOT_DIR)"/synth-plugin-sdk/build/*.psyn "$(OUT_DIR)/System/Synths/"
@@ -39,13 +49,13 @@ original:
 	@echo "=================================================================="
 	@rm -f "$(MK66_DIR)/build/obj/source/PlatformImpl.o"
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
 		PLATFORM=MK66 PRODUCT=ORIGINAL \
-		POLYUTIL_DIR="$(UTIL_DIR)" \
-		POLYSYNTH_DIR="$(SYNTH_DIR)"
+		POLYUTIL_DIR=../util \
+		POLYSYNTH_DIR=../synth
 	$(MAKE) -C "$(MK66_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
-		TRACKER_DIR="$(CORE_DIR)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB2)" \
+		TRACKER_DIR=../../core \
 		PRODUCT=ORIGINAL \
 		TARGET_POSTFIX="$(ORIGINAL_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
@@ -59,20 +69,20 @@ plus:
 	@echo "=================================================================="
 	@rm -f "$(IMX_DIR)/build-PLUS/obj/source/PlatformImpl.o"
 	$(MAKE) -C "$(SYNTH_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
 		PLATFORM=IMX PRODUCT=TrackerPlus \
-		POLYUTIL_DIR="$(UTIL_DIR)" \
-		POLYDSP_DIR="$(SYNTH_DIR)"
+		POLYUTIL_DIR=../util \
+		POLYDSP_DIR=.
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
 		PLATFORM=IMX PRODUCT=PLUS \
-		POLYUTIL_DIR="$(UTIL_DIR)" \
-		POLYSYNTH_DIR="$(SYNTH_DIR)"
+		POLYUTIL_DIR=../util \
+		POLYSYNTH_DIR=../synth
 	$(MAKE) -C "$(IMX_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
-		TRACKER_DIR="$(CORE_DIR)" \
-		POLYUTIL_DIR="$(UTIL_DIR)" \
-		POLYSYNTH_DIR="$(SYNTH_DIR)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB2)" \
+		TRACKER_DIR=../../core \
+		POLYUTIL_DIR=../../util \
+		POLYSYNTH_DIR=../../synth \
 		PRODUCT=PLUS \
 		TARGET_POSTFIX="$(PLUS_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
@@ -86,20 +96,20 @@ mini:
 	@echo "=================================================================="
 	@rm -f "$(IMX_DIR)/build-MINI/obj/source/PlatformImpl.o"
 	$(MAKE) -C "$(SYNTH_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
 		PLATFORM=IMX PRODUCT=TrackerPlus \
-		POLYUTIL_DIR="$(UTIL_DIR)" \
-		POLYDSP_DIR="$(SYNTH_DIR)"
+		POLYUTIL_DIR=../util \
+		POLYDSP_DIR=.
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
 		PLATFORM=IMX PRODUCT=MINI \
-		POLYUTIL_DIR="$(UTIL_DIR)" \
-		POLYSYNTH_DIR="$(SYNTH_DIR)"
+		POLYUTIL_DIR=../util \
+		POLYSYNTH_DIR=../synth
 	$(MAKE) -C "$(IMX_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN)" \
-		TRACKER_DIR="$(CORE_DIR)" \
-		POLYUTIL_DIR="$(UTIL_DIR)" \
-		POLYSYNTH_DIR="$(SYNTH_DIR)" \
+		TOOLCHAIN="$(TOOLCHAIN_SUB2)" \
+		TRACKER_DIR=../../core \
+		POLYUTIL_DIR=../../util \
+		POLYSYNTH_DIR=../../synth \
 		PRODUCT=MINI \
 		TARGET_POSTFIX="$(MINI_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
@@ -111,7 +121,7 @@ ptfx:
 	@mkdir -p "$(ROOT_DIR)/editor-fx-sdk/build/System/Effects"
 	@for src in "$(ROOT_DIR)"/editor-fx-sdk/effects/*.c; do \
 		base=$$(basename "$$src" .c); \
-		python3 "$(ROOT_DIR)/editor-fx-sdk/ptfx_builder.py" "$$src" -o "$(ROOT_DIR)/editor-fx-sdk/build/System/Effects/$$base.ptfx" --toolchain "$(TOOLCHAIN)"; \
+		python3 "$(ROOT_DIR)/editor-fx-sdk/ptfx_builder.py" "$$src" -o "$(ROOT_DIR)/editor-fx-sdk/build/System/Effects/$$base.ptfx" --toolchain "$(TOOLCHAIN_ROOT)"; \
 	done
 
 clean:
@@ -122,7 +132,7 @@ clean:
 	$(MAKE) -C "$(MK66_DIR)" clean PRODUCT=ORIGINAL
 	$(MAKE) -C "$(IMX_DIR)" clean PRODUCT=PLUS
 	$(MAKE) -C "$(IMX_DIR)" clean PRODUCT=MINI
-	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" clean
+	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" clean SDK_DIR=. REPO_ROOT=..
 	rm -rf "$(OUT_DIR)" "$(ROOT_DIR)/editor-fx-sdk/build"
 
 version:
