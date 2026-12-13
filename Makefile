@@ -4,19 +4,12 @@
 # directory whose path contains spaces: GNU Make splits words on whitespace.
 ROOT_DIR      := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 
-# Sub-makes run with -C, so a repo-local toolchain needs a per-depth relative prefix.
-ifeq ($(origin TOOLCHAIN),undefined)
-  ifneq ($(wildcard $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-gcc),)
-    TOOLCHAIN_ROOT := $(ROOT_DIR)/agt/10.3/bin/arm-none-eabi-
-    TOOLCHAIN_SUB1 := ../agt/10.3/bin/arm-none-eabi-
-    TOOLCHAIN_SUB2 := ../../agt/10.3/bin/arm-none-eabi-
-  else
-    TOOLCHAIN := arm-none-eabi-
-  endif
-endif
-TOOLCHAIN_ROOT ?= $(TOOLCHAIN)
-TOOLCHAIN_SUB1 ?= $(TOOLCHAIN)
-TOOLCHAIN_SUB2 ?= $(TOOLCHAIN)
+# Put a repo-local toolchain on PATH (spaces are fine there) so TOOLCHAIN stays a
+# bare prefix that resolves from every sub-make directory.
+# Note: Make 3.81 ignores this PATH for commands it runs directly, so never call
+# $(TOOLCHAIN)gcc in a recipe in this file. Only sub-makes and scripts may use it.
+export PATH   := $(CURDIR)/$(ROOT_DIR)/agt/10.3/bin:$(PATH)
+TOOLCHAIN     ?= arm-none-eabi-
 
 NPROC         ?= $(shell nproc 2>/dev/null || echo 4)
 CORE_DIR      := $(ROOT_DIR)/core
@@ -38,7 +31,7 @@ MINI_POSTFIX     ?= $(EDITION_NAME)_$(MINI_VER_MAJOR).$(MINI_VER_MINOR).$(MINI_V
 all: original plus mini psyn
 
 psyn:
-	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" all TOOLCHAIN="$(TOOLCHAIN_SUB1)" SDK_DIR=. REPO_ROOT=..
+	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" all TOOLCHAIN="$(TOOLCHAIN)" SDK_DIR=. REPO_ROOT=..
 	@mkdir -p "$(OUT_DIR)/System/Synths"
 	@cp "$(SYNTH_DIR)"/prebuilt/*.psyn "$(OUT_DIR)/System/Synths/"
 	@cp "$(ROOT_DIR)"/synth-plugin-sdk/build/*.psyn "$(OUT_DIR)/System/Synths/"
@@ -49,12 +42,12 @@ original:
 	@echo "=================================================================="
 	@rm -f "$(MK66_DIR)/build/obj/source/PlatformImpl.o"
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=MK66 PRODUCT=ORIGINAL \
 		POLYUTIL_DIR=../util \
 		POLYSYNTH_DIR=../synth
 	$(MAKE) -C "$(MK66_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB2)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		TRACKER_DIR=../../core \
 		PRODUCT=ORIGINAL \
 		TARGET_POSTFIX="$(ORIGINAL_POSTFIX)" \
@@ -69,17 +62,17 @@ plus:
 	@echo "=================================================================="
 	@rm -f "$(IMX_DIR)/build-PLUS/obj/source/PlatformImpl.o"
 	$(MAKE) -C "$(SYNTH_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=TrackerPlus \
 		POLYUTIL_DIR=../util \
 		POLYDSP_DIR=.
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=PLUS \
 		POLYUTIL_DIR=../util \
 		POLYSYNTH_DIR=../synth
 	$(MAKE) -C "$(IMX_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB2)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		TRACKER_DIR=../../core \
 		POLYUTIL_DIR=../../util \
 		POLYSYNTH_DIR=../../synth \
@@ -96,17 +89,17 @@ mini:
 	@echo "=================================================================="
 	@rm -f "$(IMX_DIR)/build-MINI/obj/source/PlatformImpl.o"
 	$(MAKE) -C "$(SYNTH_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=TrackerPlus \
 		POLYUTIL_DIR=../util \
 		POLYDSP_DIR=.
 	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB1)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=MINI \
 		POLYUTIL_DIR=../util \
 		POLYSYNTH_DIR=../synth
 	$(MAKE) -C "$(IMX_DIR)" -j$(NPROC) build \
-		TOOLCHAIN="$(TOOLCHAIN_SUB2)" \
+		TOOLCHAIN="$(TOOLCHAIN)" \
 		TRACKER_DIR=../../core \
 		POLYUTIL_DIR=../../util \
 		POLYSYNTH_DIR=../../synth \
@@ -121,7 +114,7 @@ ptfx:
 	@mkdir -p "$(ROOT_DIR)/editor-fx-sdk/build/System/Effects"
 	@for src in "$(ROOT_DIR)"/editor-fx-sdk/effects/*.c; do \
 		base=$$(basename "$$src" .c); \
-		python3 "$(ROOT_DIR)/editor-fx-sdk/ptfx_builder.py" "$$src" -o "$(ROOT_DIR)/editor-fx-sdk/build/System/Effects/$$base.ptfx" --toolchain "$(TOOLCHAIN_ROOT)"; \
+		python3 "$(ROOT_DIR)/editor-fx-sdk/ptfx_builder.py" "$$src" -o "$(ROOT_DIR)/editor-fx-sdk/build/System/Effects/$$base.ptfx" --toolchain "$(TOOLCHAIN)"; \
 	done
 
 clean:
