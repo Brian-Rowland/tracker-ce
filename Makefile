@@ -12,11 +12,16 @@ export PATH   := $(CURDIR)/$(ROOT_DIR)/agt/10.3/bin:$(PATH)
 TOOLCHAIN     ?= arm-none-eabi-
 
 NPROC         ?= $(shell nproc 2>/dev/null || echo 4)
-CORE_DIR      := $(ROOT_DIR)/core
 MK66_DIR      := $(ROOT_DIR)/platforms/mk66
 IMX_DIR       := $(ROOT_DIR)/platforms/imx
-SYNTH_DIR     := $(ROOT_DIR)/synth
 OUT_DIR       := $(ROOT_DIR)/build
+
+# Relative to the repo root, not to the current directory. In this file's
+# recipes use $(ROOT_DIR)/$(X_DIR); in sub-make arguments use ../$(X_DIR) or
+# ../../$(X_DIR), since sub-makes run with -C one or two levels down.
+CORE_DIR      := core
+SYNTH_DIR     := synth
+UTIL_DIR      := util
 
 include $(ROOT_DIR)/version.mk
 
@@ -33,7 +38,7 @@ all: original plus mini psyn
 psyn:
 	$(MAKE) -C "$(ROOT_DIR)/synth-plugin-sdk" all TOOLCHAIN="$(TOOLCHAIN)" SDK_DIR=. REPO_ROOT=..
 	@mkdir -p "$(OUT_DIR)/System/Synths"
-	@cp "$(SYNTH_DIR)"/prebuilt/*.psyn "$(OUT_DIR)/System/Synths/"
+	@cp "$(ROOT_DIR)/$(SYNTH_DIR)"/prebuilt/*.psyn "$(OUT_DIR)/System/Synths/"
 	@cp "$(ROOT_DIR)"/synth-plugin-sdk/build/*.psyn "$(OUT_DIR)/System/Synths/"
 
 original:
@@ -41,14 +46,14 @@ original:
 	@echo " Building Original Tracker (MK66) - $(EDITION_NAME) $(ORIGINAL_VER_MAJOR).$(ORIGINAL_VER_MINOR).$(ORIGINAL_VER_PATCH)$(ORIGINAL_BETA_SUFFIX) ($(BUILD_TAG))"
 	@echo "=================================================================="
 	@rm -f "$(MK66_DIR)/build/obj/source/PlatformImpl.o"
-	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
+	$(MAKE) -C "$(ROOT_DIR)/$(CORE_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=MK66 PRODUCT=ORIGINAL \
-		POLYUTIL_DIR=../util \
-		POLYSYNTH_DIR=../synth
+		POLYUTIL_DIR=../$(UTIL_DIR) \
+		POLYSYNTH_DIR=../$(SYNTH_DIR)
 	$(MAKE) -C "$(MK66_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
-		TRACKER_DIR=../../core \
+		TRACKER_DIR=../../$(CORE_DIR) \
 		PRODUCT=ORIGINAL \
 		TARGET_POSTFIX="$(ORIGINAL_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
@@ -61,21 +66,21 @@ plus:
 	@echo " Building Tracker+ (IMX) - $(EDITION_NAME) $(PLUS_VER_MAJOR).$(PLUS_VER_MINOR).$(PLUS_VER_PATCH)$(PLUS_BETA_SUFFIX) ($(BUILD_TAG))"
 	@echo "=================================================================="
 	@rm -f "$(IMX_DIR)/build-PLUS/obj/source/PlatformImpl.o"
-	$(MAKE) -C "$(SYNTH_DIR)" -j$(NPROC) build \
+	$(MAKE) -C "$(ROOT_DIR)/$(SYNTH_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=TrackerPlus \
-		POLYUTIL_DIR=../util \
+		POLYUTIL_DIR=../$(UTIL_DIR) \
 		POLYDSP_DIR=.
-	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
+	$(MAKE) -C "$(ROOT_DIR)/$(CORE_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=PLUS \
-		POLYUTIL_DIR=../util \
-		POLYSYNTH_DIR=../synth
+		POLYUTIL_DIR=../$(UTIL_DIR) \
+		POLYSYNTH_DIR=../$(SYNTH_DIR)
 	$(MAKE) -C "$(IMX_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
-		TRACKER_DIR=../../core \
-		POLYUTIL_DIR=../../util \
-		POLYSYNTH_DIR=../../synth \
+		TRACKER_DIR=../../$(CORE_DIR) \
+		POLYUTIL_DIR=../../$(UTIL_DIR) \
+		POLYSYNTH_DIR=../../$(SYNTH_DIR) \
 		PRODUCT=PLUS \
 		TARGET_POSTFIX="$(PLUS_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
@@ -88,21 +93,21 @@ mini:
 	@echo " Building Tracker Mini (IMX) - $(EDITION_NAME) $(MINI_VER_MAJOR).$(MINI_VER_MINOR).$(MINI_VER_PATCH)$(MINI_BETA_SUFFIX) ($(BUILD_TAG))"
 	@echo "=================================================================="
 	@rm -f "$(IMX_DIR)/build-MINI/obj/source/PlatformImpl.o"
-	$(MAKE) -C "$(SYNTH_DIR)" -j$(NPROC) build \
+	$(MAKE) -C "$(ROOT_DIR)/$(SYNTH_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=TrackerPlus \
-		POLYUTIL_DIR=../util \
+		POLYUTIL_DIR=../$(UTIL_DIR) \
 		POLYDSP_DIR=.
-	$(MAKE) -C "$(CORE_DIR)" -j$(NPROC) build \
+	$(MAKE) -C "$(ROOT_DIR)/$(CORE_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
 		PLATFORM=IMX PRODUCT=MINI \
-		POLYUTIL_DIR=../util \
-		POLYSYNTH_DIR=../synth
+		POLYUTIL_DIR=../$(UTIL_DIR) \
+		POLYSYNTH_DIR=../$(SYNTH_DIR)
 	$(MAKE) -C "$(IMX_DIR)" -j$(NPROC) build \
 		TOOLCHAIN="$(TOOLCHAIN)" \
-		TRACKER_DIR=../../core \
-		POLYUTIL_DIR=../../util \
-		POLYSYNTH_DIR=../../synth \
+		TRACKER_DIR=../../$(CORE_DIR) \
+		POLYUTIL_DIR=../../$(UTIL_DIR) \
+		POLYSYNTH_DIR=../../$(SYNTH_DIR) \
 		PRODUCT=MINI \
 		TARGET_POSTFIX="$(MINI_POSTFIX)" \
 		BUILD_ID_STR="$(BUILD_ID_STR)"
@@ -118,10 +123,10 @@ ptfx:
 	done
 
 clean:
-	$(MAKE) -C "$(SYNTH_DIR)" clean PLATFORM=IMX PRODUCT=TrackerPlus
-	$(MAKE) -C "$(CORE_DIR)" clean PLATFORM=MK66 PRODUCT=ORIGINAL
-	$(MAKE) -C "$(CORE_DIR)" clean PLATFORM=IMX PRODUCT=PLUS
-	$(MAKE) -C "$(CORE_DIR)" clean PLATFORM=IMX PRODUCT=MINI
+	$(MAKE) -C "$(ROOT_DIR)/$(SYNTH_DIR)" clean PLATFORM=IMX PRODUCT=TrackerPlus
+	$(MAKE) -C "$(ROOT_DIR)/$(CORE_DIR)" clean PLATFORM=MK66 PRODUCT=ORIGINAL
+	$(MAKE) -C "$(ROOT_DIR)/$(CORE_DIR)" clean PLATFORM=IMX PRODUCT=PLUS
+	$(MAKE) -C "$(ROOT_DIR)/$(CORE_DIR)" clean PLATFORM=IMX PRODUCT=MINI
 	$(MAKE) -C "$(MK66_DIR)" clean PRODUCT=ORIGINAL
 	$(MAKE) -C "$(IMX_DIR)" clean PRODUCT=PLUS
 	$(MAKE) -C "$(IMX_DIR)" clean PRODUCT=MINI
