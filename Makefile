@@ -12,16 +12,16 @@ export PATH   := $(CURDIR)/$(ROOT_DIR)/agt/10.3/bin:$(PATH)
 TOOLCHAIN     ?= arm-none-eabi-
 
 NPROC         ?= $(shell nproc 2>/dev/null || echo 4)
+CORE_DIR      := core
 MK66_DIR      := $(ROOT_DIR)/platforms/mk66
 IMX_DIR       := $(ROOT_DIR)/platforms/imx
+SYNTH_DIR     := synth
+UTIL_DIR      := util
 OUT_DIR       := $(ROOT_DIR)/build
 
 # Relative to the repo root, not to the current directory. In this file's
 # recipes use $(ROOT_DIR)/$(X_DIR); in sub-make arguments use ../$(X_DIR) or
 # ../../$(X_DIR), since sub-makes run with -C one or two levels down.
-CORE_DIR      := core
-SYNTH_DIR     := synth
-UTIL_DIR      := util
 
 include $(ROOT_DIR)/version.mk
 
